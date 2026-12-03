@@ -1143,6 +1143,27 @@ function ClassesTab({ election, onUpdate }) {
 
   const selectedClass = classes.find((c) => c.id === selectedClassId) || null;
 
+  // PDF of names + PINs: just the selected group, or every group (one group per page).
+  async function downloadPinPdf(onlySelected) {
+    const list = onlySelected ? (selectedClass ? [selectedClass] : []) : classes;
+    const groups = list
+      .map((c) => ({
+        name: c.name,
+        voters: roster
+          .filter((s) => s.classId === c.id)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((s) => ({ name: s.name, pin: s.pin })),
+      }))
+      .filter((g) => g.voters.length > 0);
+    if (groups.length === 0) return;
+    const safe = (t) => t.replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "");
+    const filename = onlySelected
+      ? `${safe(election.name)}_${safe(groups[0].name)}_voter_PINs.pdf`
+      : `${safe(election.name)}_all_voter_PINs.pdf`;
+    const { downloadVoterPdf } = await import("./lib/pinPdf.js");
+    downloadVoterPdf({ election, groups, filename });
+  }
+
   function addClass() {
     if (!newClassName.trim()) return;
     const c = { id: uid(), name: newClassName.trim() };
@@ -1257,6 +1278,24 @@ function ClassesTab({ election, onUpdate }) {
                   />
                   <button onClick={addSingle} style={btnGhost}><Plus size={14} style={{ verticalAlign: -2 }} /> Add voter</button>
                 </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
+                <button
+                  onClick={() => downloadPinPdf(true)}
+                  disabled={classRoster.length === 0}
+                  style={{ ...btnGold, opacity: classRoster.length === 0 ? 0.5 : 1 }}
+                >
+                  <Download size={14} style={{ verticalAlign: -2 }} /> Download {selectedClass.name} PINs (PDF)
+                </button>
+                <button
+                  onClick={() => downloadPinPdf(false)}
+                  disabled={roster.length === 0}
+                  style={{ ...btnGhost, opacity: roster.length === 0 ? 0.5 : 1 }}
+                >
+                  <Download size={14} style={{ verticalAlign: -2 }} /> All groups (PDF)
+                </button>
+                <span style={{ fontSize: 11, color: C.textMuted }}>Keep the PDF private — it lists every voter's PIN.</span>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
